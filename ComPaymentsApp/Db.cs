@@ -1,34 +1,113 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Text;
-using Microsoft.Data.Sqlite;
 
 namespace ComPaymentsApp
 {
-    
+    using System;
+    using System.Data;
+    using System.Data.SQLite;
+    using System.Windows.Forms;
 
     public static class Db
     {
-        private static readonly string Cs =
-            $"Data Source={Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "utilities.db")}";
+        private static readonly string ConnString =
+            "Data Source=utilities.db;Version=3;Foreign Keys=True;";
 
-        public static SqliteConnection Open()
-        {
-            var con = new SqliteConnection(Cs);
-            con.Open();
-            return con;
-        }
-
+        // Инициализация: создаём базу и наполняем справочники при первом запуске
         public static void Init()
         {
-            using var con = Open();
-            using var cmd = con.CreateCommand();
-            cmd.CommandText = """
-            CREATE TABLE IF NOT EXISTS Providers (...);  -- скрипты выше
-            CREATE TABLE IF NOT EXISTS Tariffs (...);
-            CREATE TABLE IF NOT EXISTS Payments (...);
-            """;
-            cmd.ExecuteNonQuery();
+            using (var conn = new SQLiteConnection(ConnString))
+            {
+                conn.Open();
+                string schema = @"
+                    CREATE TABLE IF NOT EXISTS Providers (
+                        Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        Name TEXT NOT NULL, Phone TEXT);
+
+                    CREATE TABLE IF NOT EXISTS Services (
+                        Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        Name TEXT NOT NULL, Unit TEXT);
+
+                    CREATE TABLE IF NOT EXISTS Tariffs (
+                        Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        ProviderId INTEGER NOT NULL,
+                        ServiceId  INTEGER NOT NULL,
+                        Price REAL NOT NULL,
+                        ValidFrom TEXT NOT NULL);
+
+                    CREATE TABLE IF NOT EXISTS Payments (
+                        Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        PayDate TEXT NOT NULL,
+                        ProviderId INTEGER NOT NULL,
+                        ServiceId INTEGER NOT NULL,
+                        Quantity REAL NOT NULL,
+                        Sum REAL NOT NULL,
+                        Comment TEXT);";
+
+                using (var cmd = new SQLiteCommand(schema, conn)) cmd.ExecuteNonQuery();
+
+                // Демо-данные, если справочники пусты
+                if (Convert.ToInt64(new SQLiteCommand("SELECT COUNT(*) FROM Providers", conn).ExecuteScalar()) == 0)
+                {
+                    string seed = @"
+                        INSERT INTO Providers (Name, Phone) VALUES
+                         ('МУП «Водоканал»', '8(301)222-33-44'),
+                         ('Россети ФСК', '8-800-220-02-20'),
+                         ('Единая теплоснабжающая компания', '');
+                        INSERT INTO Services (Name, Unit) VALUES
+                         ('Холодное водоснабжение','м³'),
+                         ('Горячее водоснабжение','м³'),
+                         ('Электроэнергия','кВт·ч'),
+                         ('Отопление','Гкал');
+                        INSERT INTO Tariffs (ProviderId, ServiceId, Price, ValidFrom) VALUES
+                         (1,1,52.50,'2025-01-01'), (1,2,185.30,'2025-01-01'),
+                         (2,3,4.85,'2025-01-01'), (3,4,1965.00,'2025-01-01');";
+                    using (var cmd = new SQLiteCommand(seed, conn)) cmd.ExecuteNonQuery();
+                }
+            }
+        }
+
+        public static DataTable Query(string sql, params SQLiteParameter[] p)
+        {
+            using (var conn = new SQLiteConnection(ConnString))
+            {
+                conn.Open();
+                using (var cmd = new SQLiteCommand(sql, conn))
+                {
+                    if (p != null) cmd.Parameters.AddRange(p);
+                    var dt = new DataTable();
+                    using (var r = cmd.ExecuteReader()) dt.Load(r);
+                    return dt;
+                }
+            }
+        }
+
+        public static object Scalar(string sql, params SQLiteParameter[] p)
+        {
+            using (var conn = new SQLiteConnection(ConnString))
+            {
+                conn.Open();
+                using (var cmd = new SQLiteCommand(sql, conn))
+                {
+                    if (p != null) cmd.Parameters.AddRange(p);
+                    return cmd.ExecuteScalar();
+                }
+            }
+        }
+
+        public static int Execute(string sql, params SQLiteParameter[] p)
+        {
+            using (var conn = new SQLiteConnection(ConnString))
+            {
+                conn.Open();
+                using (var cmd = new SQLiteCommand(sql, conn))
+                {
+                    if (p != null) cmd.Parameters.AddRange(p);
+                    return cmd.ExecuteNonQuery();
+                }
+            }
         }
     }
+
 }

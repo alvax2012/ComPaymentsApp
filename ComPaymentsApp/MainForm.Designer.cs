@@ -28,32 +28,18 @@
         /// </summary>
         private void InitializeComponent()
         {
-            dgvPayments = new DataGridView();
-            ((System.ComponentModel.ISupportInitialize)dgvPayments).BeginInit();
             SuspendLayout();
-            // 
-            // dgvPayments
-            // 
-            dgvPayments.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            dgvPayments.Location = new Point(53, 74);
-            dgvPayments.Name = "dgvPayments";
-            dgvPayments.Size = new Size(589, 289);
-            dgvPayments.TabIndex = 0;
             // 
             // MainForm
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(800, 450);
-            Controls.Add(dgvPayments);
             Name = "MainForm";
             Text = "Form1";
-            ((System.ComponentModel.ISupportInitialize)dgvPayments).EndInit();
             ResumeLayout(false);
         }
 
         #endregion
-
-        private DataGridView dgvPayments;
     }
 }
