@@ -17,16 +17,17 @@ namespace ComPaymentsApp
     public partial class EditPaymentForm : Form
     {
         private int? paymentId; // null — новая запись
-        private ComboBox cbProvider, cbService;
+        private ComboBox cbProvider, cbService, cbApartment;
         private DateTimePicker dpDate;
         private TextBox tbQuantity, tbPrice, tbComment;
         private Label lblSum;
 
-        public EditPaymentForm(int? id)
+
+        public EditPaymentForm(int? id, int? presetApartmentId = null)
         {
             paymentId = id;
             Text = id == null ? "Новый платёж" : "Редактирование платежа";
-            Size = new Size(400, 300);
+            Size = new Size(400, 400);
             FormBorderStyle = FormBorderStyle.FixedDialog;
             StartPosition = FormStartPosition.CenterParent;
             MaximizeBox = false;
@@ -40,6 +41,11 @@ namespace ComPaymentsApp
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+
+            cbApartment = new ComboBox { Width = 220, DropDownStyle = ComboBoxStyle.DropDownList };
+            
+
+
 
             void AddRow(string label, Control c)
             {
@@ -56,6 +62,7 @@ namespace ComPaymentsApp
             tbComment = new TextBox { Dock = DockStyle.Fill };
             lblSum = new Label { Dock = DockStyle.Fill, Font = new Font(Font, FontStyle.Bold), TextAlign = ContentAlignment.MiddleLeft };
 
+            AddRow("Квартира:", cbApartment);
             AddRow("Дата:", dpDate);
             AddRow("Поставщик:", cbProvider);
             AddRow("Услуга:", cbService);
@@ -82,7 +89,13 @@ namespace ComPaymentsApp
             cbService.SelectedIndexChanged += (s, e) => UpdatePrice();
             btnSave.Click += BtnSave;
 
+            
             if (paymentId != null) LoadPayment();
+
+            else if (presetApartmentId != null) cbApartment.SelectedValue = presetApartmentId;
+
+
+            
         }
 
         private void LoadProvidersAndServices()
@@ -92,6 +105,9 @@ namespace ComPaymentsApp
 
             cbService.DataSource = Db.Query("SELECT Id, Name FROM Services ORDER BY Name");
             cbService.DisplayMember = "Name"; cbService.ValueMember = "Id";
+
+            cbApartment.DataSource = Db.Query("SELECT Id, Address FROM Apartments ORDER BY Address");
+            cbApartment.DisplayMember = "Address"; cbApartment.ValueMember = "Id";
         }
 
         // Подставить цену последнего действующего тарифа
@@ -127,6 +143,7 @@ namespace ComPaymentsApp
             UpdatePrice(); // цена поверх суммы не нужна при редактировании — восстановим сумму
             tbPrice.Text = row["Sum"].ToString();
             tbComment.Text = row["Comment"]?.ToString() ?? "";
+            cbApartment.SelectedValue = row["ApartmentId"];
         }
 
         private void BtnSave(object sender, EventArgs e)
@@ -139,27 +156,36 @@ namespace ComPaymentsApp
             {
                 MessageBox.Show("Проверьте объём."); DialogResult = DialogResult.None; return;
             }
+
+            if (cbApartment.SelectedValue == null || (System.Int64)cbApartment.SelectedValue == 0)
+            {
+                MessageBox.Show("Выберите квартиру.");
+                DialogResult = DialogResult.None; return;
+            }
+
             decimal sum = decimal.TryParse(tbPrice.Text, out decimal p) ? Math.Round(q * p, 2) : 0;
 
             if (paymentId == null)
-                Db.Execute(@"INSERT INTO Payments (PayDate, ProviderId, ServiceId, Quantity, Sum, Comment)
-                         VALUES (@d, @pr, @s, @q, @sum, @c)",
-                    new SQLiteParameter("@d", dpDate.Value.ToString("yyyy-MM-dd")),
-                    new SQLiteParameter("@pr", cbProvider.SelectedValue),
-                    new SQLiteParameter("@s", cbService.SelectedValue),
-                    new SQLiteParameter("@q", q),
-                    new SQLiteParameter("@sum", sum),
-                    new SQLiteParameter("@c", tbComment.Text));
-            else
-                Db.Execute(@"UPDATE Payments SET PayDate=@d, ProviderId=@pr, ServiceId=@s,
-                         Quantity=@q, Sum=@sum, Comment=@c WHERE Id=@id",
+                Db.Execute(@"INSERT INTO Payments (PayDate, ProviderId, ServiceId, Quantity, Sum, Comment, ApartmentId)
+                         VALUES (@d, @pr, @s, @q, @sum, @c, @ap)",
                     new SQLiteParameter("@d", dpDate.Value.ToString("yyyy-MM-dd")),
                     new SQLiteParameter("@pr", cbProvider.SelectedValue),
                     new SQLiteParameter("@s", cbService.SelectedValue),
                     new SQLiteParameter("@q", q),
                     new SQLiteParameter("@sum", sum),
                     new SQLiteParameter("@c", tbComment.Text),
-                    new SQLiteParameter("@id", paymentId));
+                    new SQLiteParameter("@ap", cbApartment.SelectedValue));
+            else
+                Db.Execute(@"UPDATE Payments SET PayDate=@d, ProviderId=@pr, ServiceId=@s,
+                         Quantity=@q, Sum=@sum, Comment=@c, ApartmentId=@ap WHERE Id=@id",
+                    new SQLiteParameter("@d", dpDate.Value.ToString("yyyy-MM-dd")),
+                    new SQLiteParameter("@pr", cbProvider.SelectedValue),
+                    new SQLiteParameter("@s", cbService.SelectedValue),
+                    new SQLiteParameter("@q", q),
+                    new SQLiteParameter("@sum", sum),
+                    new SQLiteParameter("@c", tbComment.Text),
+                    new SQLiteParameter("@id", paymentId),
+                    new SQLiteParameter("@ap", cbApartment.SelectedValue));
         }
     }
 

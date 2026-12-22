@@ -39,11 +39,20 @@ namespace ComPaymentsApp
                     CREATE TABLE IF NOT EXISTS Payments (
                         Id INTEGER PRIMARY KEY AUTOINCREMENT,
                         PayDate TEXT NOT NULL,
+                        ApartmentId INTEGER NOT NULL,
                         ProviderId INTEGER NOT NULL,
                         ServiceId INTEGER NOT NULL,
                         Quantity REAL NOT NULL,
                         Sum REAL NOT NULL,
-                        Comment TEXT);";
+                        Comment TEXT);
+
+                        CREATE TABLE IF NOT EXISTS Apartments (
+                        Id        INTEGER PRIMARY KEY AUTOINCREMENT,
+                        Address   TEXT NOT NULL,
+                        Owner     TEXT,                        -- ФИО собственника (необязательно)
+                        Area      REAL,                        -- площадь, м² (для расчёта отопления)
+                        Persons   INTEGER                      -- число проживающих (для нормативных начислений)
+                    );";
 
                 using (var cmd = new SQLiteCommand(schema, conn)) cmd.ExecuteNonQuery();
 
@@ -64,6 +73,16 @@ namespace ComPaymentsApp
                          (1,1,52.50,'2025-01-01'), (1,2,185.30,'2025-01-01'),
                          (2,3,4.85,'2025-01-01'), (3,4,1965.00,'2025-01-01');";
                     using (var cmd = new SQLiteCommand(seed, conn)) cmd.ExecuteNonQuery();
+                }
+
+                if (Convert.ToInt64(new SQLiteCommand("SELECT COUNT(*) FROM Apartments", conn).ExecuteScalar()) == 0)
+                {
+                    string seed = @"
+                    INSERT INTO Apartments (Address, Owner, Area, Persons) VALUES
+                     ('ул. Ленина, д. 5, кв. 12', 'Иванов И.И.', 56.4, 3),
+                     ('ул. Ленина, д. 5, кв. 14', '', 44.0, 1);";
+                     using (var cmd = new SQLiteCommand(seed, conn)) cmd.ExecuteNonQuery();
+                                    
                 }
             }
         }

@@ -22,6 +22,11 @@ namespace ComPaymentsApp
         private BindingSource bsTariffs = new BindingSource();
         private SQLiteCommandBuilder cbP, cbS, cbT;
 
+
+        private DataGridView gridApartments;
+        private BindingSource bsApartments = new BindingSource();
+        private SQLiteCommandBuilder cbA;
+
         public DictionariesForm()
         {
             Text = "Справочники";
@@ -45,6 +50,10 @@ namespace ComPaymentsApp
             Controls.Add(tabs);
             Controls.Add(panel);
             Load += (s, e) => LoadAll();
+
+
+            gridApartments = MakeGrid(bsApartments);
+            tabs.TabPages.Add(new TabPage("Квартиры") { Controls = { gridApartments } });
         }
 
         private DataGridView MakeGrid(BindingSource bs)
@@ -76,6 +85,12 @@ namespace ComPaymentsApp
             bsTariffs.DataSource = dtT;
             cbT = new SQLiteCommandBuilder(new SQLiteDataAdapter("SELECT * FROM Tariffs", c));
             c.Close();
+
+            var dtA = new DataTable();
+            new SQLiteDataAdapter("SELECT * FROM Apartments", c).Fill(dtA);
+            bsApartments.DataSource = dtA;
+            cbA = new SQLiteCommandBuilder(new SQLiteDataAdapter("SELECT * FROM Apartments", c));
+
         }
 
         private void SaveAll()
@@ -85,6 +100,7 @@ namespace ComPaymentsApp
                 SaveTable((DataTable)bsProviders.DataSource, "SELECT * FROM Providers", cbP);
                 SaveTable((DataTable)bsServices.DataSource, "SELECT * FROM Services", cbS);
                 SaveTable((DataTable)bsTariffs.DataSource, "SELECT * FROM Tariffs", cbT);
+                SaveTable((DataTable)bsApartments.DataSource, "SELECT * FROM Apartments", cbA);
                 MessageBox.Show("Сохранено.");
             }
             catch (Exception ex) { MessageBox.Show("Ошибка сохранения: " + ex.Message); }

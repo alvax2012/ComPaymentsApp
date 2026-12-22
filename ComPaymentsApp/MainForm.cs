@@ -2,6 +2,8 @@ using ComPaymentsApp;
 using System.Data;
 using System.Data.SQLite;
 using System.Reflection;
+//using static System.Windows.Forms.VisualStyles.VisualStyleElement;
+using System.Windows.Forms;
 
 namespace ComPaymentsApp
 {
@@ -9,9 +11,13 @@ namespace ComPaymentsApp
     public partial class MainForm : Form
     {
         //private DbHelper db = new DbHelper();
-
+        private ComboBox cbApartment;
         private DataGridView grid;
         private DataTable payments;
+
+        object selected;
+        DataTable apartments;
+
         public MainForm()
         {
             InitializeComponent();
@@ -19,8 +25,16 @@ namespace ComPaymentsApp
             Text = "Учёт коммунальных платежей";
             Size = new System.Drawing.Size(900, 560);
 
+
+            var top = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 36, Padding = new Padding(5) };
+            top.Controls.Add(new Label { Text = "Квартира:", AutoSize = true, Padding = new Padding(0, 8, 0, 0) });
+            cbApartment = new ComboBox { Width = 260, DropDownStyle = ComboBoxStyle.DropDownList };
+            cbApartment.SelectedIndexChanged += (s, e) => LoadData();
+            top.Controls.Add(cbApartment);
+
             grid = new DataGridView
             {
+                
                 Dock = DockStyle.Fill,
                 ReadOnly = true,
                 AllowUserToAddRows = false,
@@ -42,7 +56,11 @@ namespace ComPaymentsApp
             var btnReport = new Button { Text = "Отчёт", Width = 100 };
 
             btnAdd.Click += (s, e) => {
-                using (var f = new EditPaymentForm(null)) if (f.ShowDialog() == DialogResult.OK) LoadData();
+                //using (var f = new EditPaymentForm(null)) if (f.ShowDialog() == DialogResult.OK) LoadData();
+
+                object currentApartment = cbApartment.SelectedValue;
+                using (var f = new EditPaymentForm(null, currentApartment as int?))
+                    if (f.ShowDialog() == DialogResult.OK) LoadData();
             };
             btnDel.Click += BtnDelete;
             btnDict.Click += (s, e) => {
@@ -54,7 +72,28 @@ namespace ComPaymentsApp
 
             buttons.Controls.AddRange(new Control[] { btnAdd, btnDel, btnDict, btnReport });
             Controls.Add(grid);
+            Controls.Add(top);
             Controls.Add(buttons);
+            
+
+
+            cbApartment.SelectedIndexChanged += new System.EventHandler(cbApartment_SelectedIndexChanged);
+
+
+            // Список квартир для фильтра (сохраняем текущий выбор)
+
+            selected = cbApartment.SelectedValue;
+            apartments = Db.Query("SELECT 0 AS Id, '<Все квартиры>' AS Address UNION SELECT Id, Address FROM Apartments ORDER BY Id");
+
+            // ГЛАВНОЕ: объявляем первичный ключ, иначе Rows.Find не работает
+            apartments.PrimaryKey = new DataColumn[] { apartments.Columns["Id"] };
+
+            cbApartment.DataSource = apartments;
+            cbApartment.DisplayMember = "Address";
+            cbApartment.ValueMember = "Id";
+
+
+
             Load += (s, e) => LoadData();
         }
 
@@ -63,20 +102,59 @@ namespace ComPaymentsApp
         
         private void LoadData()
         {
-            payments = Db.Query(@"
-            SELECT p.Id, p.PayDate, pr.Name AS Поставщик, s.Name AS Услуга,
-            p.Quantity, p.Sum, p.Comment
+            
+            //// Список квартир для фильтра (сохраняем текущий выбор)
+
+            //object selected = cbApartment.SelectedValue;
+            //var apartments = Db.Query("SELECT 0 AS Id, '<Все квартиры>' AS Address UNION SELECT Id, Address FROM Apartments ORDER BY Id");
+
+            //// ГЛАВНОЕ: объявляем первичный ключ, иначе Rows.Find не работает
+            //apartments.PrimaryKey = new DataColumn[] { apartments.Columns["Id"] };
+
+            //cbApartment.DataSource = apartments;
+            //cbApartment.DisplayMember = "Address"; 
+            //cbApartment.ValueMember = "Id";
+
+            //if (selected != null && apartments.Rows.Find(selected) != null) cbApartment.SelectedValue = selected;
+
+            switch (cbApartment.SelectedIndex)
+            {
+                case -1:
+                    break;
+                case 0:
+                    break;
+
+                default:
+                    if (selected != null && apartments.Rows.Find(selected) != null) cbApartment.SelectedValue = selected;
+                    break;
+            }
+
+
+            // Платежи с учётом фильтра
+            string where = "";
+            if (cbApartment.SelectedValue is int aId && aId > 0)   // 0 — «Все квартиры»
+                where = "WHERE p.ApartmentId = @ap";
+
+            payments = Db.Query($@"
+            SELECT p.Id, p.PayDate, ap.Address AS Квартира,
+                   pr.Name AS Поставщик, s.Name AS Услуга,
+                   p.Quantity, p.Sum, p.Comment
             FROM Payments p
+            JOIN Apartments ap ON ap.Id = p.ApartmentId
             JOIN Providers pr ON pr.Id = p.ProviderId
             JOIN Services  s  ON s.Id  = p.ServiceId
-            ORDER BY p.PayDate DESC");
+            {where}
+            ORDER BY p.PayDate DESC",
+                new SQLiteParameter("@ap", cbApartment.SelectedValue));
+
             grid.DataSource = payments;
             grid.Columns["Id"].Visible = false;
             grid.Columns["PayDate"].HeaderText = "Дата";
             grid.Columns["Quantity"].HeaderText = "Объём";
             grid.Columns["Sum"].HeaderText = "Сумма";
             grid.Columns["Comment"].HeaderText = "Примечание";
-}
+
+        }
 
         private void Grid_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
         {
@@ -97,7 +175,27 @@ namespace ComPaymentsApp
                 LoadData();
             }
         }
+                
+        private void cbApartment_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            //switch (cbApartment.SelectedIndex)
+            //{
+            //    case -1:
+            //        break;
+            //    case 0:
+            //        LoadData();
+            //        break;
 
-      
+            //    default:
+            //        //if (selected != null && apartments.Rows.Find(selected) != null) cbApartment.SelectedValue = selected;
+
+            //        // Платежи с учётом фильтра
+            //        LoadData();
+
+            //        break;
+            //}
+
+        }
+
     }
 }
