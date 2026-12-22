@@ -15,8 +15,10 @@ namespace ComPaymentsApp
         private DataGridView grid;
         private DataTable payments;
 
-        object selected;
-        DataTable apartments;
+        private bool _loading;
+
+        //object selected;
+        //DataTable apartments;
 
         public MainForm()
         {
@@ -74,23 +76,24 @@ namespace ComPaymentsApp
             Controls.Add(grid);
             Controls.Add(top);
             Controls.Add(buttons);
-            
 
 
-            cbApartment.SelectedIndexChanged += new System.EventHandler(cbApartment_SelectedIndexChanged);
+            //cbApartment.SelectedIndexChanged += (s, e) => LoadData();
+
+            //cbApartment.SelectedIndexChanged += new System.EventHandler(cbApartment_SelectedIndexChanged);
 
 
             // Список квартир для фильтра (сохраняем текущий выбор)
 
-            selected = cbApartment.SelectedValue;
-            apartments = Db.Query("SELECT 0 AS Id, '<Все квартиры>' AS Address UNION SELECT Id, Address FROM Apartments ORDER BY Id");
+            //selected = cbApartment.SelectedValue;
+            //apartments = Db.Query("SELECT 0 AS Id, '<Все квартиры>' AS Address UNION SELECT Id, Address FROM Apartments ORDER BY Id");
 
             // ГЛАВНОЕ: объявляем первичный ключ, иначе Rows.Find не работает
-            apartments.PrimaryKey = new DataColumn[] { apartments.Columns["Id"] };
+            //apartments.PrimaryKey = new DataColumn[] { apartments.Columns["Id"] };
 
-            cbApartment.DataSource = apartments;
-            cbApartment.DisplayMember = "Address";
-            cbApartment.ValueMember = "Id";
+            //cbApartment.DataSource = apartments;
+            //cbApartment.DisplayMember = "Address";
+            //cbApartment.ValueMember = "Id";
 
 
 
@@ -102,57 +105,77 @@ namespace ComPaymentsApp
         
         private void LoadData()
         {
-            
-            //// Список квартир для фильтра (сохраняем текущий выбор)
 
-            //object selected = cbApartment.SelectedValue;
-            //var apartments = Db.Query("SELECT 0 AS Id, '<Все квартиры>' AS Address UNION SELECT Id, Address FROM Apartments ORDER BY Id");
+            if (_loading) return;
+            _loading = true;
 
-            //// ГЛАВНОЕ: объявляем первичный ключ, иначе Rows.Find не работает
-            //apartments.PrimaryKey = new DataColumn[] { apartments.Columns["Id"] };
-
-            //cbApartment.DataSource = apartments;
-            //cbApartment.DisplayMember = "Address"; 
-            //cbApartment.ValueMember = "Id";
-
-            //if (selected != null && apartments.Rows.Find(selected) != null) cbApartment.SelectedValue = selected;
-
-            switch (cbApartment.SelectedIndex)
+            try
             {
-                case -1:
-                    break;
-                case 0:
-                    break;
+                object selected = cbApartment.SelectedValue;
+                DataTable apartments = Db.Query("SELECT 0 AS Id, '<Все квартиры>' AS Address UNION SELECT Id, Address FROM Apartments ORDER BY Id");
 
-                default:
-                    if (selected != null && apartments.Rows.Find(selected) != null) cbApartment.SelectedValue = selected;
-                    break;
+                //// Список квартир для фильтра (сохраняем текущий выбор)
+
+                //object selected = cbApartment.SelectedValue;
+                //var apartments = Db.Query("SELECT 0 AS Id, '<Все квартиры>' AS Address UNION SELECT Id, Address FROM Apartments ORDER BY Id");
+
+                // ГЛАВНОЕ: объявляем первичный ключ, иначе Rows.Find не работает
+                apartments.PrimaryKey = new DataColumn[] { apartments.Columns["Id"] };
+
+                cbApartment.DataSource = apartments;
+                cbApartment.DisplayMember = "Address";
+                cbApartment.ValueMember = "Id";
+
+                if (selected != null && apartments.Rows.Find(selected) != null)
+                    cbApartment.SelectedValue = selected;   // значения нет в списке — комбобокс молча сбросится
+                else
+                    cbApartment.SelectedIndex = 0;
+
+                // ... дальше фильтрация платежей как раньше
+
+
+
+                //if (selected != null && apartments.Rows.Find(selected) != null) cbApartment.SelectedValue = selected;
+
+                //switch (cbApartment.SelectedIndex)
+                //{
+                //    case -1:
+                //        break;
+                //    case 0:
+                //        break;
+
+                //    default:
+                //        if (selected != null && apartments.Rows.Find(selected) != null) cbApartment.SelectedValue = selected;
+                //        break;
+                //}
+
+
+                // Платежи с учётом фильтра
+                string where = "";
+                if (cbApartment.SelectedValue != null && Convert.ToInt64(cbApartment.SelectedValue) > 0)
+                    where = "WHERE p.ApartmentId = @ap";
+
+                payments = Db.Query($@"
+                SELECT p.Id, p.PayDate, ap.Address AS Квартира,
+                       pr.Name AS Поставщик, s.Name AS Услуга,
+                       p.Quantity, p.Sum, p.Comment
+                FROM Payments p
+                JOIN Apartments ap ON ap.Id = p.ApartmentId
+                JOIN Providers pr ON pr.Id = p.ProviderId
+                JOIN Services  s  ON s.Id  = p.ServiceId
+                {where}
+                ORDER BY p.PayDate DESC",
+                    new SQLiteParameter("@ap", cbApartment.SelectedValue));
+
+                grid.DataSource = payments;
+                grid.Columns["Id"].Visible = false;
+                grid.Columns["PayDate"].HeaderText = "Дата";
+                grid.Columns["Quantity"].HeaderText = "Объём";
+                grid.Columns["Sum"].HeaderText = "Сумма";
+                grid.Columns["Comment"].HeaderText = "Примечание";
             }
 
-
-            // Платежи с учётом фильтра
-            string where = "";
-            if (cbApartment.SelectedValue is int aId && aId > 0)   // 0 — «Все квартиры»
-                where = "WHERE p.ApartmentId = @ap";
-
-            payments = Db.Query($@"
-            SELECT p.Id, p.PayDate, ap.Address AS Квартира,
-                   pr.Name AS Поставщик, s.Name AS Услуга,
-                   p.Quantity, p.Sum, p.Comment
-            FROM Payments p
-            JOIN Apartments ap ON ap.Id = p.ApartmentId
-            JOIN Providers pr ON pr.Id = p.ProviderId
-            JOIN Services  s  ON s.Id  = p.ServiceId
-            {where}
-            ORDER BY p.PayDate DESC",
-                new SQLiteParameter("@ap", cbApartment.SelectedValue));
-
-            grid.DataSource = payments;
-            grid.Columns["Id"].Visible = false;
-            grid.Columns["PayDate"].HeaderText = "Дата";
-            grid.Columns["Quantity"].HeaderText = "Объём";
-            grid.Columns["Sum"].HeaderText = "Сумма";
-            grid.Columns["Comment"].HeaderText = "Примечание";
+            finally { _loading = false; }
 
         }
 
@@ -190,7 +213,7 @@ namespace ComPaymentsApp
             //        //if (selected != null && apartments.Rows.Find(selected) != null) cbApartment.SelectedValue = selected;
 
             //        // Платежи с учётом фильтра
-            //        LoadData();
+            //LoadData();
 
             //        break;
             //}
