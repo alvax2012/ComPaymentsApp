@@ -47,7 +47,7 @@ namespace ComPaymentsApp
                         ServiceId INTEGER NOT NULL,
                         Quantity REAL NOT NULL,
                         Sum REAL NOT NULL,
-                        Comment TEXT
+                        Comment TEXT,
                         Period TEXT);
 
                      CREATE TABLE IF NOT EXISTS Apartments (
