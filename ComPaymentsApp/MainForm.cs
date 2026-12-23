@@ -57,6 +57,15 @@ namespace ComPaymentsApp
             var btnDict = new Button { Text = "Справочники", Width = 110 };
             var btnReport = new Button { Text = "Отчёт", Width = 100 };
 
+            var btnReadings = new Button { Text = "Показания", Width = 100 };
+
+            var btnPay = new Button { Text = "Оплата", Width = 90 };
+            
+            var btnDebts = new Button { Text = "Задолженность", Width = 130 };
+           
+            
+
+
             btnAdd.Click += (s, e) => {
                 //using (var f = new EditPaymentForm(null)) if (f.ShowDialog() == DialogResult.OK) LoadData();
 
@@ -68,14 +77,23 @@ namespace ComPaymentsApp
             btnDict.Click += (s, e) => {
                 new DictionariesForm().ShowDialog(); LoadData();
             };
+
             btnReport.Click += (s, e) => new ReportForm().ShowDialog();
+            btnReadings.Click += (s, e) => new ReadingsForm().ShowDialog();
+            btnPay.Click += (s, e) => new PaymentForm().ShowDialog();
+            btnDebts.Click += (s, e) => new DebtsForm().ShowDialog();
 
             grid.CellDoubleClick += Grid_CellDoubleClick;
+
+            
 
             buttons.Controls.AddRange(new Control[] { btnAdd, btnDel, btnDict, btnReport });
             Controls.Add(grid);
             Controls.Add(top);
             Controls.Add(buttons);
+            buttons.Controls.Add(btnPay);
+            buttons.Controls.Add(btnDebts);
+            buttons.Controls.Add(btnReadings);
 
 
             //cbApartment.SelectedIndexChanged += (s, e) => LoadData();

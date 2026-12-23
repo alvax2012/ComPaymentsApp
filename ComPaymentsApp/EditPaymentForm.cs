@@ -166,15 +166,16 @@ namespace ComPaymentsApp
             decimal sum = decimal.TryParse(tbPrice.Text, out decimal p) ? Math.Round(q * p, 2) : 0;
 
             if (paymentId == null)
-                Db.Execute(@"INSERT INTO Payments (PayDate, ProviderId, ServiceId, Quantity, Sum, Comment, ApartmentId)
-                         VALUES (@d, @pr, @s, @q, @sum, @c, @ap)",
+                Db.Execute(@"INSERT INTO Payments (PayDate, ProviderId, ServiceId, Quantity, Sum, Comment, ApartmentId, Period)
+                         VALUES (@d, @pr, @s, @q, @sum, @c, @ap, @per)",
                     new SQLiteParameter("@d", dpDate.Value.ToString("yyyy-MM-dd")),
                     new SQLiteParameter("@pr", cbProvider.SelectedValue),
                     new SQLiteParameter("@s", cbService.SelectedValue),
                     new SQLiteParameter("@q", q),
                     new SQLiteParameter("@sum", sum),
                     new SQLiteParameter("@c", tbComment.Text),
-                    new SQLiteParameter("@ap", cbApartment.SelectedValue));
+                    new SQLiteParameter("@ap", cbApartment.SelectedValue),
+                    new SQLiteParameter("@per", dpDate.Value.ToString("yyyy-MM"))); // редактировал
             else
                 Db.Execute(@"UPDATE Payments SET PayDate=@d, ProviderId=@pr, ServiceId=@s,
                          Quantity=@q, Sum=@sum, Comment=@c, ApartmentId=@ap WHERE Id=@id",

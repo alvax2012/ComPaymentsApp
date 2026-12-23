@@ -7,7 +7,10 @@ namespace ComPaymentsApp
     using System;
     using System.Data;
     using System.Data.SQLite;
+    using System.Diagnostics.Metrics;
+    using System.Security.Cryptography.Xml;
     using System.Windows.Forms;
+    using static System.Net.Mime.MediaTypeNames;
 
     public static class Db
     {
@@ -44,15 +47,51 @@ namespace ComPaymentsApp
                         ServiceId INTEGER NOT NULL,
                         Quantity REAL NOT NULL,
                         Sum REAL NOT NULL,
-                        Comment TEXT);
+                        Comment TEXT
+                        Period TEXT);
 
-                        CREATE TABLE IF NOT EXISTS Apartments (
+                     CREATE TABLE IF NOT EXISTS Apartments (
                         Id        INTEGER PRIMARY KEY AUTOINCREMENT,
                         Address   TEXT NOT NULL,
                         Owner     TEXT,                        -- ФИО собственника (необязательно)
                         Area      REAL,                        -- площадь, м² (для расчёта отопления)
                         Persons   INTEGER                      -- число проживающих (для нормативных начислений)
-                    );";
+                        );
+
+
+                     CREATE TABLE IF NOT EXISTS Accounts (
+                        Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        ApartmentId INTEGER NOT NULL REFERENCES Apartments(Id),
+                        ProviderId INTEGER NOT NULL REFERENCES Providers(Id),
+                        ServiceId INTEGER NOT NULL REFERENCES Services(Id),
+                        AccountNumber TEXT NOT NULL
+                        );
+
+                     CREATE TABLE IF NOT EXISTS Meters(
+                         Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                         ApartmentId INTEGER NOT NULL REFERENCES Apartments(Id),
+                         ServiceId INTEGER NOT NULL REFERENCES Services(Id),
+                         MeterNumber TEXT,                 --заводской номер
+                         InstallDate  TEXT,                 --дата установки
+                         InitialValue REAL DEFAULT 0,       --показание на момент установки
+                         IsActive     INTEGER DEFAULT 1-- 1 = действует, 0 = заменён / снят
+                         );
+
+                       CREATE TABLE IF NOT EXISTS MeterReadings(
+                         Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                         MeterId INTEGER NOT NULL REFERENCES Meters(Id),
+                         ReadingDate TEXT NOT NULL,
+                         Value REAL NOT NULL);
+                      
+                       CREATE TABLE IF NOT EXISTS PaymentsMade (
+                            Id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                            PayDate     TEXT NOT NULL,
+                            ApartmentId INTEGER NOT NULL REFERENCES Apartments(Id),
+                            ProviderId  INTEGER NOT NULL REFERENCES Providers(Id),
+                            ServiceId   INTEGER NOT NULL REFERENCES Services(Id),
+                            Sum         REAL NOT NULL,
+                            Comment     TEXT); 
+                ";
 
                 using (var cmd = new SQLiteCommand(schema, conn)) cmd.ExecuteNonQuery();
 

@@ -17,6 +17,9 @@ namespace ComPaymentsApp
     {
         private TabControl tabs;
         private DataGridView gridProviders, gridServices, gridTariffs;
+        private DataGridView gridAccounts, gridMeters;
+        private BindingSource bsAccounts = new BindingSource(), bsMeters = new BindingSource();
+        private SQLiteCommandBuilder cbAcc, cbM;
         private BindingSource bsProviders = new BindingSource();
         private BindingSource bsServices = new BindingSource();
         private BindingSource bsTariffs = new BindingSource();
@@ -54,6 +57,11 @@ namespace ComPaymentsApp
 
             gridApartments = MakeGrid(bsApartments);
             tabs.TabPages.Add(new TabPage("Квартиры") { Controls = { gridApartments } });
+
+            gridAccounts = MakeGrid(bsAccounts);
+            gridMeters = MakeGrid(bsMeters);
+            tabs.TabPages.Add(new TabPage("Лицевые счёта") { Controls = { gridAccounts } });
+            tabs.TabPages.Add(new TabPage("Счётчики") { Controls = { gridMeters } });
         }
 
         private DataGridView MakeGrid(BindingSource bs)
@@ -91,6 +99,29 @@ namespace ComPaymentsApp
             bsApartments.DataSource = dtA;
             cbA = new SQLiteCommandBuilder(new SQLiteDataAdapter("SELECT * FROM Apartments", c));
 
+
+            var dtAcc = new DataTable();
+            new SQLiteDataAdapter(@"
+                SELECT a.Id, ap.Address AS Квартира, pr.Name AS Поставщик,
+                       s.Name AS Услуга, a.AccountNumber AS [Лицевой счёт]
+                FROM Accounts a
+                JOIN Apartments ap ON ap.Id = a.ApartmentId
+                JOIN Providers pr ON pr.Id = a.ProviderId
+                JOIN Services s ON s.Id = a.ServiceId", c).Fill(dtAcc);
+            bsAccounts.DataSource = dtAcc;
+            cbAcc = new SQLiteCommandBuilder(new SQLiteDataAdapter("SELECT * FROM Accounts", c));
+
+            var dtM = new DataTable();
+            new SQLiteDataAdapter(@"
+                SELECT m.Id, ap.Address AS Квартира, s.Name AS Услуга,
+                       m.MeterNumber AS [№ счётчика], m.InstallDate AS [Установлен],
+                       m.InitialValue AS [Начальное показание], m.IsActive AS [Действует]
+                FROM Meters m
+                JOIN Apartments ap ON ap.Id = m.ApartmentId
+                JOIN Services s ON s.Id = m.ServiceId", c).Fill(dtM);
+            bsMeters.DataSource = dtM;
+            cbM = new SQLiteCommandBuilder(new SQLiteDataAdapter("SELECT * FROM Meters", c));
+
         }
 
         private void SaveAll()
@@ -101,6 +132,10 @@ namespace ComPaymentsApp
                 SaveTable((DataTable)bsServices.DataSource, "SELECT * FROM Services", cbS);
                 SaveTable((DataTable)bsTariffs.DataSource, "SELECT * FROM Tariffs", cbT);
                 SaveTable((DataTable)bsApartments.DataSource, "SELECT * FROM Apartments", cbA);
+
+
+                SaveTable((DataTable)bsAccounts.DataSource, "SELECT * FROM Accounts", cbAcc);
+                SaveTable((DataTable)bsMeters.DataSource, "SELECT * FROM Meters", cbM);
                 MessageBox.Show("Сохранено.");
             }
             catch (Exception ex) { MessageBox.Show("Ошибка сохранения: " + ex.Message); }
