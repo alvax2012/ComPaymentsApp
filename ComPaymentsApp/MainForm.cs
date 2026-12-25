@@ -96,26 +96,10 @@ namespace ComPaymentsApp
             buttons.Controls.Add(btnReadings);
 
 
-            //cbApartment.SelectedIndexChanged += (s, e) => LoadData();
-
-            //cbApartment.SelectedIndexChanged += new System.EventHandler(cbApartment_SelectedIndexChanged);
-
-
-            // Список квартир для фильтра (сохраняем текущий выбор)
-
-            //selected = cbApartment.SelectedValue;
-            //apartments = Db.Query("SELECT 0 AS Id, '<Все квартиры>' AS Address UNION SELECT Id, Address FROM Apartments ORDER BY Id");
-
-            // ГЛАВНОЕ: объявляем первичный ключ, иначе Rows.Find не работает
-            //apartments.PrimaryKey = new DataColumn[] { apartments.Columns["Id"] };
-
-            //cbApartment.DataSource = apartments;
-            //cbApartment.DisplayMember = "Address";
-            //cbApartment.ValueMember = "Id";
-
-
+            
 
             Load += (s, e) => LoadData();
+
         }
 
            

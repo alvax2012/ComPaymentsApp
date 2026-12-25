@@ -45,23 +45,23 @@ namespace ComPaymentsApp
             gridProviders = MakeGrid(bsProviders);
             gridServices = MakeGrid(bsServices);
             gridTariffs = MakeGrid(bsTariffs);
+            gridApartments = MakeGrid(bsApartments);
+            gridAccounts = MakeGrid(bsAccounts);
+            gridMeters = MakeGrid(bsMeters);
 
             tabs.TabPages.Add(new TabPage("Поставщики") { Controls = { gridProviders } });
             tabs.TabPages.Add(new TabPage("Услуги") { Controls = { gridServices } });
             tabs.TabPages.Add(new TabPage("Тарифы") { Controls = { gridTariffs } });
+            tabs.TabPages.Add(new TabPage("Квартиры") { Controls = { gridApartments } });
+            tabs.TabPages.Add(new TabPage("Лицевые счёта") { Controls = { gridAccounts } });
+            tabs.TabPages.Add(new TabPage("Счётчики") { Controls = { gridMeters } });
+            
 
             Controls.Add(tabs);
             Controls.Add(panel);
             Load += (s, e) => LoadAll();
 
-
-            gridApartments = MakeGrid(bsApartments);
-            tabs.TabPages.Add(new TabPage("Квартиры") { Controls = { gridApartments } });
-
-            gridAccounts = MakeGrid(bsAccounts);
-            gridMeters = MakeGrid(bsMeters);
-            tabs.TabPages.Add(new TabPage("Лицевые счёта") { Controls = { gridAccounts } });
-            tabs.TabPages.Add(new TabPage("Счётчики") { Controls = { gridMeters } });
+            
         }
 
         private DataGridView MakeGrid(BindingSource bs)
@@ -92,12 +92,12 @@ namespace ComPaymentsApp
             new SQLiteDataAdapter("SELECT * FROM Tariffs", c).Fill(dtT);
             bsTariffs.DataSource = dtT;
             cbT = new SQLiteCommandBuilder(new SQLiteDataAdapter("SELECT * FROM Tariffs", c));
-            c.Close();
 
             var dtA = new DataTable();
             new SQLiteDataAdapter("SELECT * FROM Apartments", c).Fill(dtA);
             bsApartments.DataSource = dtA;
             cbA = new SQLiteCommandBuilder(new SQLiteDataAdapter("SELECT * FROM Apartments", c));
+                                 
 
 
             var dtAcc = new DataTable();
@@ -121,6 +121,10 @@ namespace ComPaymentsApp
                 JOIN Services s ON s.Id = m.ServiceId", c).Fill(dtM);
             bsMeters.DataSource = dtM;
             cbM = new SQLiteCommandBuilder(new SQLiteDataAdapter("SELECT * FROM Meters", c));
+
+            c.Close();
+
+            
 
         }
 
