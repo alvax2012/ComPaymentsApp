@@ -46,7 +46,7 @@ namespace ComPaymentsApp
             var btnAddTariff = new Button { Text = "Добавить тариф", Dock = DockStyle.Top, Height = 32 };
             btnAddTariff.Click += BtnAddTariff;
             var tariffPage = new TabPage("Тарифы");
-            tariffPage.Controls.Add(gridTariffs);
+           
             tariffPage.Controls.Add(btnAddTariff);
 
             
@@ -65,7 +65,7 @@ namespace ComPaymentsApp
             gridTariffs.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             gridTariffs.CellDoubleClick += GridTariffs_CellDoubleClick;
 
-
+            tariffPage.Controls.Add(gridTariffs);
 
             tabs.TabPages.Add(new TabPage("Поставщики") { Controls = { gridProviders } });
             tabs.TabPages.Add(new TabPage("Услуги") { Controls = { gridServices } });
