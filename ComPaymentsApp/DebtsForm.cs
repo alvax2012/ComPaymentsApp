@@ -59,7 +59,7 @@ namespace ComPaymentsApp
                     SELECT p.Id, p.Period, p.Sum,
                            SUM(p.Sum) OVER (PARTITION BY p.ApartmentId, p.ProviderId, p.ServiceId
                                             ORDER BY p.Period, p.Id) AS CumCharge
-                    FROM Payments p
+                    FROM Payments S p
                     WHERE p.ApartmentId = @ap
                 ),
                 P AS (
@@ -82,7 +82,8 @@ namespace ComPaymentsApp
                 new SQLiteParameter("@ap", cbApartment.SelectedValue),
                 new SQLiteParameter("@per", period));
             gridDebts.DataSource = dt;
-            if (gridDebts.Columns.Count > 0) gridDebts.Columns["Id"].Visible = false;
+            if (gridDebts.Columns.Count > 0) ; 
+            gridDebts.Columns["Id"].Visible = false;
 
             // === Нижняя таблица: остатки по всем лицевым счетам квартиры ===
             gridBalances.DataSource = Db.Query(@"
