@@ -43,7 +43,7 @@ namespace ComPaymentsApp
             panel.Controls.Add(btnSave);
 
 
-            var btnAddTariff = new Button { Text = "Добавить тариф", Dock = DockStyle.Top, Height = 32 };
+            var btnAddTariff = new Button { Text = "Добавить тариф", Dock = DockStyle.Top, Height = 20 };
             btnAddTariff.Click += BtnAddTariff;
             var tariffPage = new TabPage("Тарифы");
            
