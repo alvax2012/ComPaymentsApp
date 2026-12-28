@@ -16,7 +16,7 @@ namespace ComPaymentsApp
     public partial class DictionariesForm : Form
     {
         private TabControl tabs;
-        private DataGridView gridProviders, gridServices, gridTariffs;
+        private DataGridView gridProviders, gridServices, gridTariffs, gridApartments;
         private DataGridView gridAccounts, gridMeters;
         private BindingSource bsAccounts = new BindingSource(), bsMeters = new BindingSource();
         private SQLiteCommandBuilder cbAcc, cbM;
@@ -26,7 +26,7 @@ namespace ComPaymentsApp
         private SQLiteCommandBuilder cbP, cbS, cbT;
 
 
-        private DataGridView gridApartments;
+        
         private BindingSource bsApartments = new BindingSource();
         private SQLiteCommandBuilder cbA;
 
@@ -42,6 +42,15 @@ namespace ComPaymentsApp
             btnSave.Click += (s, e) => SaveAll();
             panel.Controls.Add(btnSave);
 
+
+            var btnAddTariff = new Button { Text = "Добавить тариф", Dock = DockStyle.Top, Height = 32 };
+            btnAddTariff.Click += BtnAddTariff;
+            var tariffPage = new TabPage("Тарифы");
+            tariffPage.Controls.Add(gridTariffs);
+            tariffPage.Controls.Add(btnAddTariff);
+
+            
+
             gridProviders = MakeGrid(bsProviders);
             gridServices = MakeGrid(bsServices);
             gridTariffs = MakeGrid(bsTariffs);
@@ -49,9 +58,21 @@ namespace ComPaymentsApp
             gridAccounts = MakeGrid(bsAccounts);
             gridMeters = MakeGrid(bsMeters);
 
+            gridTariffs.ReadOnly = true;
+            gridTariffs.AllowUserToAddRows = false;
+            gridTariffs.AllowUserToDeleteRows = false;
+            gridTariffs.EditMode = DataGridViewEditMode.EditProgrammatically;
+            gridTariffs.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+            gridTariffs.CellDoubleClick += GridTariffs_CellDoubleClick;
+
+
+
             tabs.TabPages.Add(new TabPage("Поставщики") { Controls = { gridProviders } });
             tabs.TabPages.Add(new TabPage("Услуги") { Controls = { gridServices } });
-            tabs.TabPages.Add(new TabPage("Тарифы") { Controls = { gridTariffs } });
+
+            //tabs.TabPages.Add(new TabPage("Тарифы") { Controls = { gridTariffs } });
+            tabs.TabPages.Add(tariffPage);
+
             tabs.TabPages.Add(new TabPage("Квартиры") { Controls = { gridApartments } });
             tabs.TabPages.Add(new TabPage("Лицевые счёта") { Controls = { gridAccounts } });
             tabs.TabPages.Add(new TabPage("Счётчики") { Controls = { gridMeters } });
@@ -88,10 +109,24 @@ namespace ComPaymentsApp
             bsServices.DataSource = dtS;
             cbS = new SQLiteCommandBuilder(new SQLiteDataAdapter("SELECT * FROM Services", c));
 
+
+            //var dtT = new DataTable();
+            //new SQLiteDataAdapter("SELECT * FROM Tariffs", c).Fill(dtT);
+            //bsTariffs.DataSource = dtT;
+            //cbT = new SQLiteCommandBuilder(new SQLiteDataAdapter("SELECT * FROM Tariffs", c));
+
             var dtT = new DataTable();
-            new SQLiteDataAdapter("SELECT * FROM Tariffs", c).Fill(dtT);
-            bsTariffs.DataSource = dtT;
-            cbT = new SQLiteCommandBuilder(new SQLiteDataAdapter("SELECT * FROM Tariffs", c));
+            new SQLiteDataAdapter(@"
+                SELECT t.Id, pr.Name AS Поставщик, s.Name AS Услуга,
+                       t.Price AS [Цена], t.ValidFrom AS [Действует с]
+                FROM Tariffs t
+                JOIN Providers pr ON pr.Id = t.ProviderId
+                JOIN Services s ON s.Id = t.ServiceId
+                ORDER BY s.Name, t.ValidFrom DESC", c).Fill(dtT);
+             bsTariffs.DataSource = dtT;
+            if (gridTariffs.Columns.Contains("Id"))
+                gridTariffs.Columns["Id"].Visible = false;
+
 
             var dtA = new DataTable();
             new SQLiteDataAdapter("SELECT * FROM Apartments", c).Fill(dtA);
@@ -134,7 +169,7 @@ namespace ComPaymentsApp
             {
                 SaveTable((DataTable)bsProviders.DataSource, "SELECT * FROM Providers", cbP);
                 SaveTable((DataTable)bsServices.DataSource, "SELECT * FROM Services", cbS);
-                SaveTable((DataTable)bsTariffs.DataSource, "SELECT * FROM Tariffs", cbT);
+                //SaveTable((DataTable)bsTariffs.DataSource, "SELECT * FROM Tariffs", cbT);
                 SaveTable((DataTable)bsApartments.DataSource, "SELECT * FROM Apartments", cbA);
 
 
@@ -155,6 +190,33 @@ namespace ComPaymentsApp
                 adapter.DeleteCommand = builder.GetDeleteCommand();
                 adapter.Update(dt);
             }
+        }
+
+        private void GridTariffs_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
+        {
+            if (e.RowIndex < 0) return;
+            int id = Convert.ToInt32(gridTariffs.Rows[e.RowIndex].Cells["Id"].Value);
+            using (var f = new TariffEditForm(id))
+                if (f.ShowDialog() == DialogResult.OK) ReloadTariffs();
+        }
+
+        // Для добавления — кнопка прямо на вкладке «Тарифы»
+        private void BtnAddTariff(object sender, EventArgs e)
+        {
+            using (var f = new TariffEditForm(null))
+                if (f.ShowDialog() == DialogResult.OK) ReloadTariffs();
+        }
+
+        private void ReloadTariffs()
+        {
+            var dt = Db.Query(@"
+                SELECT t.Id, pr.Name AS Поставщик, s.Name AS Услуга,
+                       t.Price AS [Цена], t.ValidFrom AS [Действует с]
+                FROM Tariffs t
+                JOIN Providers pr ON pr.Id = t.ProviderId
+                JOIN Services s ON s.Id = t.ServiceId
+                ORDER BY s.Name, t.ValidFrom DESC");
+            bsTariffs.DataSource = dt;
         }
     }
 
