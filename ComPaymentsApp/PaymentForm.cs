@@ -104,10 +104,10 @@ namespace ComPaymentsApp
             new SQLiteParameter("@ap", cbApartment.SelectedValue),
             new SQLiteParameter("@s", cbService.SelectedValue));
 
-            decimal b = Convert.ToDecimal(bal ?? 0);
-            lblBalance.Text = b > 0 ? "Долг: " + b.ToString("N2") + " руб."
-                            : b < 0 ? "Переплата: " + Math.Abs(b).ToString("N2") + " руб."
-                            : "Расчёты закрыты";
+            //decimal b = Convert.ToDecimal(bal ?? 0);
+            //lblBalance.Text = b > 0 ? "Долг: " + b.ToString("N2") + " руб."
+            //                : b < 0 ? "Переплата: " + Math.Abs(b).ToString("N2") + " руб."
+            //                : "Расчёты закрыты";
         }
 
         private void BtnSave(object sender, EventArgs e)
