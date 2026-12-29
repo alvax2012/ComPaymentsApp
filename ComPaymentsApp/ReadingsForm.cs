@@ -72,7 +72,7 @@ namespace ComPaymentsApp
             JOIN Services s ON s.Id = m.ServiceId
             WHERE m.ApartmentId = @ap AND m.IsActive = 1
             ORDER BY s.Name",
-                new SQLiteParameter("@ap", cbApartment.SelectedValue));
+            new SQLiteParameter("@ap", cbApartment.SelectedValue));
             grid.Columns["Id"].Visible = false;
         }
 
