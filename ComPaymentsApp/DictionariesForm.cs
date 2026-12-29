@@ -19,7 +19,7 @@ namespace ComPaymentsApp
         private DataGridView gridProviders, gridServices, gridTariffs, gridApartments;
         private DataGridView gridAccounts, gridMeters;
         private BindingSource bsAccounts = new BindingSource(), bsMeters = new BindingSource();
-        private SQLiteCommandBuilder cbAcc, cbM;
+        //private SQLiteCommandBuilder cbM;  // cbAcc
         private BindingSource bsProviders = new BindingSource();
         private BindingSource bsServices = new BindingSource();
         private BindingSource bsTariffs = new BindingSource();
@@ -46,10 +46,25 @@ namespace ComPaymentsApp
             var btnAddTariff = new Button { Text = "Добавить тариф", Dock = DockStyle.Top, Height = 20 };
             btnAddTariff.Click += BtnAddTariff;
             var tariffPage = new TabPage("Тарифы");
-           
-            tariffPage.Controls.Add(btnAddTariff);
 
-            
+            //tariffPage.Controls.Add(btnAddTariff);
+
+            var btnAddAccount = new Button { Text = "Добавить лицевой счёт", Dock = DockStyle.Top, Height = 32 };
+            btnAddAccount.Click += (s, e) =>
+            {
+                using (var f = new AccountEditForm(null))
+                    if (f.ShowDialog() == DialogResult.OK) ReloadAccounts();
+            };
+            var accPage = new TabPage("Лицевые счёта");
+
+            var btnAddMeter = new Button { Text = "Добавить счётчик", Dock = DockStyle.Top, Height = 32 };
+            btnAddMeter.Click += (s, e) =>
+            {
+                using (var f = new MeterEditForm(null))
+                    if (f.ShowDialog() == DialogResult.OK) ReloadMeters();
+            };
+            var meterPage = new TabPage("Счётчики");
+
 
             gridProviders = MakeGrid(bsProviders);
             gridServices = MakeGrid(bsServices);
@@ -58,6 +73,32 @@ namespace ComPaymentsApp
             gridAccounts = MakeGrid(bsAccounts);
             gridMeters = MakeGrid(bsMeters);
 
+
+            gridMeters.ReadOnly = true;
+            gridMeters.AllowUserToAddRows = false;
+            gridMeters.AllowUserToDeleteRows = false;
+            gridMeters.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+            gridMeters.CellDoubleClick += (s, e) =>
+            {
+                if (e.RowIndex < 0) return;
+                int id = Convert.ToInt32(gridMeters.Rows[e.RowIndex].Cells["Id"].Value);
+                using (var f = new MeterEditForm(id))
+                    if (f.ShowDialog() == DialogResult.OK) ReloadMeters();
+            };
+
+
+            gridAccounts.ReadOnly = true;
+            gridAccounts.AllowUserToAddRows = false;
+            gridAccounts.AllowUserToDeleteRows = false;
+            gridAccounts.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+            gridAccounts.CellDoubleClick += (s, e) =>
+            {
+                if (e.RowIndex < 0) return;
+                int id = Convert.ToInt32(gridAccounts.Rows[e.RowIndex].Cells["Id"].Value);
+                using (var f = new AccountEditForm(id))
+                    if (f.ShowDialog() == DialogResult.OK) ReloadAccounts();
+            };
+
             gridTariffs.ReadOnly = true;
             gridTariffs.AllowUserToAddRows = false;
             gridTariffs.AllowUserToDeleteRows = false;
@@ -65,18 +106,31 @@ namespace ComPaymentsApp
             gridTariffs.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             gridTariffs.CellDoubleClick += GridTariffs_CellDoubleClick;
 
+            tariffPage.Controls.Add(btnAddTariff);
             tariffPage.Controls.Add(gridTariffs);
+            accPage.Controls.Add(btnAddAccount);
+            accPage.Controls.Add(gridAccounts);
+
+            meterPage.Controls.Add(gridMeters);
+            meterPage.Controls.Add(btnAddMeter);
 
             tabs.TabPages.Add(new TabPage("Поставщики") { Controls = { gridProviders } });
             tabs.TabPages.Add(new TabPage("Услуги") { Controls = { gridServices } });
 
             //tabs.TabPages.Add(new TabPage("Тарифы") { Controls = { gridTariffs } });
             tabs.TabPages.Add(tariffPage);
-
             tabs.TabPages.Add(new TabPage("Квартиры") { Controls = { gridApartments } });
-            tabs.TabPages.Add(new TabPage("Лицевые счёта") { Controls = { gridAccounts } });
-            tabs.TabPages.Add(new TabPage("Счётчики") { Controls = { gridMeters } });
-            
+
+
+            //tabs.TabPages.Add(new TabPage("Лицевые счёта") { Controls = { gridAccounts } });
+
+            //accPage.Controls.Add(gridAccounts);
+            //accPage.Controls.Add(btnAddAccount);
+
+            tabs.TabPages.Add(accPage);
+            tabs.TabPages.Add(meterPage);
+            //tabs.TabPages.Add(new TabPage("Счётчики") { Controls = { gridMeters } });
+
 
             Controls.Add(tabs);
             Controls.Add(panel);
@@ -132,30 +186,35 @@ namespace ComPaymentsApp
             new SQLiteDataAdapter("SELECT * FROM Apartments", c).Fill(dtA);
             bsApartments.DataSource = dtA;
             cbA = new SQLiteCommandBuilder(new SQLiteDataAdapter("SELECT * FROM Apartments", c));
-                                 
 
 
-            var dtAcc = new DataTable();
-            new SQLiteDataAdapter(@"
-                SELECT a.Id, ap.Address AS Квартира, pr.Name AS Поставщик,
-                       s.Name AS Услуга, a.AccountNumber AS [Лицевой счёт]
-                FROM Accounts a
-                JOIN Apartments ap ON ap.Id = a.ApartmentId
-                JOIN Providers pr ON pr.Id = a.ProviderId
-                JOIN Services s ON s.Id = a.ServiceId", c).Fill(dtAcc);
-            bsAccounts.DataSource = dtAcc;
-            cbAcc = new SQLiteCommandBuilder(new SQLiteDataAdapter("SELECT * FROM Accounts", c));
 
-            var dtM = new DataTable();
-            new SQLiteDataAdapter(@"
-                SELECT m.Id, ap.Address AS Квартира, s.Name AS Услуга,
-                       m.MeterNumber AS [№ счётчика], m.InstallDate AS [Установлен],
-                       m.InitialValue AS [Начальное показание], m.IsActive AS [Действует]
-                FROM Meters m
-                JOIN Apartments ap ON ap.Id = m.ApartmentId
-                JOIN Services s ON s.Id = m.ServiceId", c).Fill(dtM);
-            bsMeters.DataSource = dtM;
-            cbM = new SQLiteCommandBuilder(new SQLiteDataAdapter("SELECT * FROM Meters", c));
+            //var dtAcc = new DataTable();
+            //new SQLiteDataAdapter(@"
+            //    SELECT a.Id, ap.Address AS Квартира, pr.Name AS Поставщик,
+            //           s.Name AS Услуга, a.AccountNumber AS [Лицевой счёт]
+            //    FROM Accounts a
+            //    JOIN Apartments ap ON ap.Id = a.ApartmentId
+            //    JOIN Providers pr ON pr.Id = a.ProviderId
+            //    JOIN Services s ON s.Id = a.ServiceId", c).Fill(dtAcc);
+            //bsAccounts.DataSource = dtAcc;
+            //cbAcc = new SQLiteCommandBuilder(new SQLiteDataAdapter("SELECT * FROM Accounts", c));
+
+            ReloadAccounts();
+
+
+            //var dtM = new DataTable();
+            //new SQLiteDataAdapter(@"
+            //    SELECT m.Id, ap.Address AS Квартира, s.Name AS Услуга,
+            //           m.MeterNumber AS [№ счётчика], m.InstallDate AS [Установлен],
+            //           m.InitialValue AS [Начальное показание], m.IsActive AS [Действует]
+            //    FROM Meters m
+            //    JOIN Apartments ap ON ap.Id = m.ApartmentId
+            //    JOIN Services s ON s.Id = m.ServiceId", c).Fill(dtM);
+            //bsMeters.DataSource = dtM;
+            //cbM = new SQLiteCommandBuilder(new SQLiteDataAdapter("SELECT * FROM Meters", c));
+
+            ReloadMeters();
 
             c.Close();
 
@@ -173,8 +232,8 @@ namespace ComPaymentsApp
                 SaveTable((DataTable)bsApartments.DataSource, "SELECT * FROM Apartments", cbA);
 
 
-                SaveTable((DataTable)bsAccounts.DataSource, "SELECT * FROM Accounts", cbAcc);
-                SaveTable((DataTable)bsMeters.DataSource, "SELECT * FROM Meters", cbM);
+                //SaveTable((DataTable)bsAccounts.DataSource, "SELECT * FROM Accounts", cbAcc);
+                //SaveTable((DataTable)bsMeters.DataSource, "SELECT * FROM Meters", cbM);
                 MessageBox.Show("Сохранено.");
             }
             catch (Exception ex) { MessageBox.Show("Ошибка сохранения: " + ex.Message); }
@@ -217,6 +276,38 @@ namespace ComPaymentsApp
                 JOIN Services s ON s.Id = t.ServiceId
                 ORDER BY s.Name, t.ValidFrom DESC");
             bsTariffs.DataSource = dt;
+        }
+
+        private void ReloadAccounts()
+        {
+            var dt = Db.Query(@"
+            SELECT a.Id, ap.Address AS Квартира, pr.Name AS Поставщик,
+                   s.Name AS Услуга, a.AccountNumber AS [Лицевой счёт]
+            FROM Accounts a
+            JOIN Apartments ap ON ap.Id = a.ApartmentId
+            JOIN Providers pr  ON pr.Id = a.ProviderId
+            JOIN Services  s   ON s.Id  = a.ServiceId
+            ORDER BY ap.Address, s.Name");
+            bsAccounts.DataSource = dt;
+            if (gridAccounts.Columns.Contains("Id"))
+                gridAccounts.Columns["Id"].Visible = false;
+        }
+
+        private void ReloadMeters()
+        {
+            var dt = Db.Query(@"
+            SELECT m.Id, ap.Address AS Квартира, s.Name AS Услуга,
+                   m.MeterNumber AS [№ счётчика],
+                   m.InstallDate AS [Установлен],
+                   m.InitialValue AS [Начальное показание],
+                   CASE m.IsActive WHEN 1 THEN 'Да' ELSE 'Нет' END AS Действует
+            FROM Meters m
+            JOIN Apartments ap ON ap.Id = m.ApartmentId
+            JOIN Services  s   ON s.Id  = m.ServiceId
+            ORDER BY ap.Address, s.Name");
+            bsMeters.DataSource = dt;
+            if (gridMeters.Columns.Contains("Id"))
+                gridMeters.Columns["Id"].Visible = false;
         }
     }
 

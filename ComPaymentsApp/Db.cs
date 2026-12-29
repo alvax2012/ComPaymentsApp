@@ -90,7 +90,15 @@ namespace ComPaymentsApp
                             ProviderId  INTEGER NOT NULL REFERENCES Providers(Id),
                             ServiceId   INTEGER NOT NULL REFERENCES Services(Id),
                             Sum         REAL NOT NULL,
-                            Comment     TEXT); 
+                            Comment     TEXT);
+
+                        CREATE TABLE IF NOT EXISTS OpeningBalances (
+                            Id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                            ApartmentId INTEGER NOT NULL REFERENCES Apartments(Id),
+                            ProviderId  INTEGER NOT NULL REFERENCES Providers(Id),
+                            ServiceId   INTEGER NOT NULL REFERENCES Services(Id),
+                            Balance     REAL NOT NULL,      -- долг > 0, переплата < 0
+                            Comment     TEXT);
                 ";
 
                 using (var cmd = new SQLiteCommand(schema, conn)) cmd.ExecuteNonQuery();
@@ -128,16 +136,35 @@ namespace ComPaymentsApp
 
         public static DataTable Query(string sql, params SQLiteParameter[] p)
         {
-            using (var conn = new SQLiteConnection(ConnString))
+            //using (var conn = new SQLiteConnection(ConnString))
+            //{
+            //    conn.Open();
+            //    using (var cmd = new SQLiteCommand(sql, conn))
+            //    {
+            //        if (p != null) cmd.Parameters.AddRange(p);
+            //        var dt = new DataTable();
+            //        using (var r = cmd.ExecuteReader()) dt.Load(r);
+            //        return dt;
+            //    }
+            //}
+            try
             {
-                conn.Open();
-                using (var cmd = new SQLiteCommand(sql, conn))
+                using (var conn = new SQLiteConnection(ConnString))
                 {
-                    if (p != null) cmd.Parameters.AddRange(p);
-                    var dt = new DataTable();
-                    using (var r = cmd.ExecuteReader()) dt.Load(r);
-                    return dt;
+                    conn.Open();
+                    using (var cmd = new SQLiteCommand(sql, conn))
+                    {
+                        if (p != null) cmd.Parameters.AddRange(p);
+                        var dt = new DataTable();
+                        using (var r = cmd.ExecuteReader()) dt.Load(r);
+                        return dt;
+                    }
                 }
+            }
+            catch (SQLiteException)
+            {
+                System.Diagnostics.Debug.WriteLine("=== СЛОМАННЫЙ SQL ===\n" + sql + "\n=====");
+                throw;
             }
         }
 

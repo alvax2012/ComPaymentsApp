@@ -2,10 +2,13 @@
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
+using System.Data.SQLite;
 using System.Drawing;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Forms;
-using System.Data.SQLite;
+using System.Xml.Linq;
+using static System.ComponentModel.Design.ObjectSelectorEditor;
 
 namespace ComPaymentsApp
 {
@@ -59,7 +62,7 @@ namespace ComPaymentsApp
                     SELECT p.Id, p.Period, p.Sum,
                            SUM(p.Sum) OVER (PARTITION BY p.ApartmentId, p.ProviderId, p.ServiceId
                                             ORDER BY p.Period, p.Id) AS CumCharge
-                    FROM Payments S p
+                    FROM Payments AS p
                     WHERE p.ApartmentId = @ap
                 ),
                 P AS (
@@ -82,27 +85,49 @@ namespace ComPaymentsApp
                 new SQLiteParameter("@ap", cbApartment.SelectedValue),
                 new SQLiteParameter("@per", period));
             gridDebts.DataSource = dt;
-            if (gridDebts.Columns.Count > 0) ; 
-            gridDebts.Columns["Id"].Visible = false;
+            //if (gridDebts.Columns.Count > 0) ; 
+            //gridDebts.Columns["Id"].Visible = false;
 
             // === Нижняя таблица: остатки по всем лицевым счетам квартиры ===
+            //gridBalances.DataSource = Db.Query(@"
+            //    SELECT s.Name AS Услуга, pr.Name AS Поставщик,
+            //           COALESCE(ch.Charged, 0) AS [Всего начислено],
+            //           COALESCE(pm.Paid, 0)    AS [Всего оплачено],
+            //           COALESCE(ch.Charged, 0) - COALESCE(pm.Paid, 0) AS [Остаток]
+            //    FROM (SELECT DISTINCT ApartmentId, ProviderId, ServiceId
+            //          FROM Payments WHERE ApartmentId = @ap) x
+            //    JOIN Services  s  ON s.Id  = x.ServiceId
+            //    JOIN Providers pr ON pr.Id = x.ProviderId
+            //    LEFT JOIN (SELECT ApartmentId, ProviderId, ServiceId, SUM(Sum) AS Charged
+            //               FROM Payments GROUP BY ApartmentId, ProviderId, ServiceId) ch
+            //           ON ch.ApartmentId = x.ApartmentId AND ch.ProviderId = x.ProviderId AND ch.ServiceId = x.ServiceId
+            //    LEFT JOIN (SELECT ApartmentId, ProviderId, ServiceId, SUM(Sum) AS Paid
+            //               FROM PaymentsMade GROUP BY ApartmentId, ProviderId, ServiceId) pm
+            //           ON pm.ApartmentId = x.ApartmentId AND pm.ProviderId = x.ProviderId AND pm.ServiceId = x.ServiceId
+            //    ORDER BY Услуга",
+            //    new SQLiteParameter("@ap", cbApartment.SelectedValue));
+
             gridBalances.DataSource = Db.Query(@"
-                SELECT s.Name AS Услуга, pr.Name AS Поставщик,
-                       COALESCE(ch.Charged, 0) AS [Всего начислено],
-                       COALESCE(pm.Paid, 0)    AS [Всего оплачено],
-                       COALESCE(ch.Charged, 0) - COALESCE(pm.Paid, 0) AS [Остаток]
-                FROM (SELECT DISTINCT ApartmentId, ProviderId, ServiceId
-                      FROM Payments WHERE ApartmentId = @ap) x
-                JOIN Services  s  ON s.Id  = x.ServiceId
-                JOIN Providers pr ON pr.Id = x.ProviderId
-                LEFT JOIN (SELECT ApartmentId, ProviderId, ServiceId, SUM(Sum) AS Charged
-                           FROM Payments GROUP BY ApartmentId, ProviderId, ServiceId) ch
-                       ON ch.ApartmentId = x.ApartmentId AND ch.ProviderId = x.ProviderId AND ch.ServiceId = x.ServiceId
-                LEFT JOIN (SELECT ApartmentId, ProviderId, ServiceId, SUM(Sum) AS Paid
-                           FROM PaymentsMade GROUP BY ApartmentId, ProviderId, ServiceId) pm
-                       ON pm.ApartmentId = x.ApartmentId AND pm.ProviderId = x.ProviderId AND pm.ServiceId = x.ServiceId
-                ORDER BY Услуга",
-                new SQLiteParameter("@ap", cbApartment.SelectedValue));
+            SELECT s.Name AS Услуга, pr.Name AS Поставщик,
+                   COALESCE(ob.Balance, 0)          AS[Входящий остаток],
+                   COALESCE(ch.Charged, 0)          AS[Всего начислено],
+                   COALESCE(pm.Paid, 0)             AS[Всего оплачено],
+                   COALESCE(ob.Balance, 0) + COALESCE(ch.Charged, 0) - COALESCE(pm.Paid, 0) AS[Остаток]
+            FROM (SELECT ApartmentId, ProviderId, ServiceId FROM Payments WHERE ApartmentId = @ap
+            UNION
+            SELECT ApartmentId, ProviderId, ServiceId FROM OpeningBalances WHERE ApartmentId = @ap) x
+            JOIN Services s  ON s.Id = x.ServiceId
+            JOIN Providers pr ON pr.Id = x.ProviderId
+            LEFT JOIN OpeningBalances ob
+                   ON ob.ApartmentId = x.ApartmentId AND ob.ProviderId = x.ProviderId AND ob.ServiceId = x.ServiceId
+            LEFT JOIN(SELECT ApartmentId, ProviderId, ServiceId, SUM(Sum) AS Charged
+                       FROM Payments GROUP BY ApartmentId, ProviderId, ServiceId) ch
+                   ON ch.ApartmentId = x.ApartmentId AND ch.ProviderId = x.ProviderId AND ch.ServiceId = x.ServiceId
+            LEFT JOIN(SELECT ApartmentId, ProviderId, SUM(Sum) AS Paid
+                       FROM PaymentsMade GROUP BY ApartmentId, ProviderId) pm
+                   ON pm.ApartmentId = x.ApartmentId AND pm.ServiceId = x.ServiceId
+            ORDER BY Услуга",
+            new SQLiteParameter("@ap", cbApartment.SelectedValue));
 
             // Итоговая строка: всё ли оплачено
             decimal totalDebtThisMonth = 0;

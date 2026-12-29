@@ -4,6 +4,8 @@ using System.Data.SQLite;
 using System.Reflection;
 //using static System.Windows.Forms.VisualStyles.VisualStyleElement;
 using System.Windows.Forms;
+using System.Drawing;
+using System.Collections.Generic;
 
 namespace ComPaymentsApp
 {
@@ -48,7 +50,7 @@ namespace ComPaymentsApp
             var buttons = new FlowLayoutPanel
             {
                 Dock = DockStyle.Bottom,
-                Height = 40,
+                Height = 60,
                 FlowDirection = FlowDirection.LeftToRight
             };
 
@@ -62,8 +64,14 @@ namespace ComPaymentsApp
             var btnPay = new Button { Text = "Оплата", Width = 90 };
             
             var btnDebts = new Button { Text = "Задолженность", Width = 130 };
-           
+
+            var btnPivot = new Button { Text = "Сводный отчёт", Width = 130 };
+
+            var btnPivot2 = new Button { Text = "Отчёт по услугам", Width = 140 };
+
+            var btnOB = new Button { Text = "Нач. остатки", Width = 120 };
             
+           
 
 
             btnAdd.Click += (s, e) => {
@@ -80,8 +88,20 @@ namespace ComPaymentsApp
 
             btnReport.Click += (s, e) => new ReportForm().ShowDialog();
             btnReadings.Click += (s, e) => new ReadingsForm().ShowDialog();
-            btnPay.Click += (s, e) => new PaymentForm().ShowDialog();
+
+            //btnPay.Click += (s, e) => new PaymentForm().ShowDialog();
+            btnPay.Click += (s, e) =>
+            {
+                using (var f = new PaymentForm())
+                    if (f.ShowDialog() == DialogResult.OK) LoadData();
+            };
+
+
             btnDebts.Click += (s, e) => new DebtsForm().ShowDialog();
+
+            btnPivot.Click += (s, e) => new PivotReportForm().ShowDialog();
+            btnPivot2.Click += (s, e) => new PivotReportForm2().ShowDialog();
+            btnOB.Click += (s, e) => new OpeningBalanceForm().ShowDialog();
 
             grid.CellDoubleClick += Grid_CellDoubleClick;
 
@@ -94,9 +114,10 @@ namespace ComPaymentsApp
             buttons.Controls.Add(btnPay);
             buttons.Controls.Add(btnDebts);
             buttons.Controls.Add(btnReadings);
+            buttons.Controls.Add(btnPivot);
+            buttons.Controls.Add(btnPivot2);
+            buttons.Controls.Add(btnOB);
 
-
-            
 
             Load += (s, e) => LoadData();
 
@@ -137,48 +158,119 @@ namespace ComPaymentsApp
 
 
 
-                //if (selected != null && apartments.Rows.Find(selected) != null) cbApartment.SelectedValue = selected;
-
-                //switch (cbApartment.SelectedIndex)
-                //{
-                //    case -1:
-                //        break;
-                //    case 0:
-                //        break;
-
-                //    default:
-                //        if (selected != null && apartments.Rows.Find(selected) != null) cbApartment.SelectedValue = selected;
-                //        break;
-                //}
-
+                
 
                 // Платежи с учётом фильтра
                 string where = "";
                 if (cbApartment.SelectedValue != null && Convert.ToInt64(cbApartment.SelectedValue) > 0)
                     where = "WHERE p.ApartmentId = @ap";
 
+                
+
                 payments = Db.Query($@"
                 SELECT p.Id, p.PayDate, ap.Address AS Квартира,
                        pr.Name AS Поставщик, s.Name AS Услуга,
-                       p.Quantity, p.Sum, p.Comment
+                       p.Quantity, p.Sum, p.Comment,
+                       p.Period, p.ServiceId, p.ProviderId
                 FROM Payments p
                 JOIN Apartments ap ON ap.Id = p.ApartmentId
                 JOIN Providers pr ON pr.Id = p.ProviderId
                 JOIN Services  s  ON s.Id  = p.ServiceId
                 {where}
                 ORDER BY p.PayDate DESC",
-                    new SQLiteParameter("@ap", cbApartment.SelectedValue));
+                new SQLiteParameter("@ap", Convert.ToInt64(cbApartment.SelectedValue)));
 
                 grid.DataSource = payments;
                 grid.Columns["Id"].Visible = false;
+                grid.Columns["Period"].Visible = false;
+                grid.Columns["ServiceId"].Visible = false;
+                grid.Columns["ProviderId"].Visible = false;
                 grid.Columns["PayDate"].HeaderText = "Дата";
                 grid.Columns["Quantity"].HeaderText = "Объём";
                 grid.Columns["Sum"].HeaderText = "Сумма";
                 grid.Columns["Comment"].HeaderText = "Примечание";
+
+                ColorizePaidRows();
             }
 
             finally { _loading = false; }
 
+        }
+
+        private void ColorizePaidRows()
+        {
+            //if (payments == null || payments.Rows.Count == 0) return;
+            //long apId = Convert.ToInt64(cbApartment.SelectedValue);
+
+            //// Набор полностью оплаченных периодов по текущей квартире
+            //var paidSet = new HashSet<string>();
+            //var dtPaid = Db.Query(@"
+            //SELECT p.ServiceId, p.ProviderId, p.Period
+            //FROM Payments p
+            //GROUP BY p.ServiceId, p.ProviderId, p.Period
+            //HAVING SUM(p.Sum) <= (
+            //    SELECT COALESCE(SUM(pm.Sum), 0) FROM PaymentsMade pm
+            //    WHERE pm.ServiceId   = p.ServiceId
+            //      AND pm.PayDate LIKE p.Period || '%')");
+
+
+            ////var dtPaid = Db.Query(@"
+            ////SELECT p.ServiceId, p.ProviderId, p.Period
+            ////FROM Payments p
+            ////WHERE p.ApartmentId = @ap
+            ////GROUP BY p.ServiceId, p.ProviderId, p.Period
+            ////HAVING SUM(p.Sum) <= (
+            ////    SELECT COALESCE(SUM(pm.Sum), 0) FROM PaymentsMade pm
+            ////    WHERE pm.ApartmentId = @ap
+            ////      AND pm.ServiceId   = p.ServiceId
+            ////      AND pm.PayDate LIKE p.Period || '%')",
+            ////new SQLiteParameter("@ap", apId));
+
+            //foreach (DataRow r in dtPaid.Rows)
+            //    paidSet.Add(r["ServiceId"] + "|" + r["ProviderId"] + "|" + r["Period"]);
+
+            //var green = Color.FromArgb(212, 237, 218);   // мягкий зелёный
+            //foreach (DataGridViewRow row in grid.Rows)
+            //{
+            //    if (row.IsNewRow) continue;
+            //    string key = Convert.ToInt64(row.Cells["ServiceId"].Value) + "|" +
+            //                 Convert.ToInt64(row.Cells["ProviderId"].Value) + "|" +
+            //                 row.Cells["Period"].Value.ToString();
+            //    row.DefaultCellStyle.BackColor = paidSet.Contains(key) ? green : Color.White;
+            //}
+
+
+            if (payments == null || payments.Rows.Count == 0) return;
+
+            //Набор полностью оплаченных периодов по ВСЕМ квартирам(без фильтра по квартире)
+            var paidSet = new HashSet<string>();
+            var dtPaid = Db.Query(@"
+            SELECT p.ApartmentId, p.ServiceId, p.ProviderId, p.Period
+            FROM Payments p
+            GROUP BY p.ApartmentId, p.ServiceId, p.ProviderId, p.Period
+            HAVING SUM(p.Sum)
+            + COALESCE((SELECT ob.Balance FROM OpeningBalances ob
+                   WHERE ob.ApartmentId = p.ApartmentId
+                     AND ob.ServiceId   = p.ServiceId
+                     AND ob.ProviderId  = p.ProviderId), 0)
+            <= (SELECT COALESCE(SUM(pm.Sum), 0) FROM PaymentsMade pm
+             WHERE pm.ApartmentId = p.ApartmentId
+             AND pm.ServiceId   = p.ServiceId
+             AND pm.PayDate LIKE p.Period || '%')");
+
+            foreach (DataRow r in dtPaid.Rows)
+                paidSet.Add(r["ApartmentId"] + "|" + r["ServiceId"] + "|" +
+                            r["ProviderId"] + "|" + r["Period"]);
+
+            var green = Color.FromArgb(212, 237, 218);
+            foreach (DataGridViewRow row in grid.Rows)
+            {
+                if (row.IsNewRow) continue;
+                string key = Convert.ToInt64(row.Cells["ServiceId"].Value) + "|" +
+                             Convert.ToInt64(row.Cells["ProviderId"].Value) + "|" +
+                             row.Cells["Period"].Value.ToString();
+                row.DefaultCellStyle.BackColor = paidSet.Contains(key) ? green : Color.White;
+            }
         }
 
         private void Grid_CellDoubleClick(object sender, DataGridViewCellEventArgs e)

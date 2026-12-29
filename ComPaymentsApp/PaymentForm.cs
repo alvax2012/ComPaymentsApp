@@ -90,11 +90,19 @@ namespace ComPaymentsApp
             if (cbService.SelectedValue is long sid && sid > 0)
                 whereService = " AND ServiceId = @s";
 
+            //var bal = Db.Scalar($@"
+            //SELECT (SELECT COALESCE(SUM(Sum),0) FROM Payments WHERE ApartmentId = @ap {whereService})
+            //     - (SELECT COALESCE(SUM(Sum),0) FROM PaymentsMade WHERE ApartmentId = @ap {whereService})",
+            //    new SQLiteParameter("@ap", cbApartment.SelectedValue),
+            //    new SQLiteParameter("@s", cbService.SelectedValue ?? 0L));
+
             var bal = Db.Scalar($@"
-            SELECT (SELECT COALESCE(SUM(Sum),0) FROM Payments WHERE ApartmentId = @ap {whereService})
-                 - (SELECT COALESCE(SUM(Sum),0) FROM PaymentsMade WHERE ApartmentId = @ap {whereService})",
-                new SQLiteParameter("@ap", cbApartment.SelectedValue),
-                new SQLiteParameter("@s", cbService.SelectedValue ?? 0L));
+            SELECT (SELECT COALESCE(Balance, 0) FROM OpeningBalances
+                    WHERE ApartmentId = @ap AND ServiceId = @s)
+                 + (SELECT COALESCE(SUM(Sum), 0) FROM Payments WHERE ApartmentId = @ap {whereService})
+                 - (SELECT COALESCE(SUM(Sum), 0) FROM PaymentsMade WHERE ApartmentId = @ap {whereService})",
+            new SQLiteParameter("@ap", cbApartment.SelectedValue),
+            new SQLiteParameter("@s", cbService.SelectedValue));
 
             decimal b = Convert.ToDecimal(bal ?? 0);
             lblBalance.Text = b > 0 ? "Долг: " + b.ToString("N2") + " руб."
