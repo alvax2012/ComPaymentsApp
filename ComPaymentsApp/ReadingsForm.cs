@@ -60,7 +60,7 @@ namespace ComPaymentsApp
         {
             if (cbApartment.SelectedValue == null) return;
             grid.DataSource = Db.Query(@"
-            SELECT m.Id, s.Name AS Услуга, m.MeterNumber AS [№ счётчика],
+            SELECT m.Id, s.Name AS [Услуга], m.MeterNumber AS [N счётчика],
                    COALESCE((SELECT r.Value FROM MeterReadings r
                              WHERE r.MeterId = m.Id
                              ORDER BY r.ReadingDate DESC, r.Id DESC LIMIT 1),
